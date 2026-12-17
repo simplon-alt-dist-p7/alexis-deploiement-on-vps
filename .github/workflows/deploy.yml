@@ -11,7 +11,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Le pentest d'abord : s'il échoue, le déploiement ne démarre pas
+  pentest:
+    uses: ./.github/workflows/pentest.yml
+
   deploy:
+    needs: pentest
     runs-on: ubuntu-latest
     steps:
       - name: Lancer deploy.sh sur la VM
