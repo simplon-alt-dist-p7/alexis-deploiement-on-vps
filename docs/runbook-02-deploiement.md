@@ -67,22 +67,22 @@ cd alexis-deploiement-on-vps
 
 ## Constats
 
-- L'API est accessible en HTTP sur `http://<ip>:<port_http>`. HTTPS n'est pas en place : l'IP est partagée par la promo, et l'infra ne fournit qu'une URL en `http` avec un port. Impossible d'obtenir seul un certificat dans ces conditions. À voir avec l'équipe pédagogique.
+- L'API est accessible en HTTP sur `http://<ip>:<port_http>`, pas en HTTPS : les ports 80 et 443 de l'IP partagée ne mènent pas à la VM (vérifié avec `curl`), ce qui empêche la validation habituelle de Let's Encrypt.
 - Aucun service de `docker-compose.yml` n'a de politique `restart:` : après un redémarrage de la VM, il faut relancer `docker compose up -d`.
 
 ## Questions de compréhension
 
 **1. Pourquoi le port `7700` est-il publié sur `127.0.0.1` et pas sur `0.0.0.0` ?**
-`127.0.0.1` est l'adresse de la machine elle-même : le port n'est joignable que depuis la VM. De l'extérieur, on passe forcément par le Nginx de la VM. Avec `0.0.0.0`, l'API serait joignable directement depuis l'extérieur, sans Nginx, et Docker ouvrirait le port même avec un pare-feu actif.
+`127.0.0.1` est l'adresse de la machine elle-même : le port n'est joignable que depuis la VM. De l'extérieur, on passe forcément par le Nginx de la VM. Avec `0.0.0.0`, l'API serait joignable directement depuis l'extérieur, sans passer par Nginx.
 
 **2. Où sont stockées les données de PostgreSQL ? Que se passe-t-il avec `docker compose down -v` ?**
 Dans le volume Docker `pgdata`, sur le disque de la VM, et pas dans le conteneur : elles survivent à sa suppression. `down` supprime les conteneurs mais garde les volumes. `down -v` supprime aussi les volumes, donc toute la base. Au démarrage suivant, la base repart vide et seul le seed la remplit.
 
 **3. Le seed recrée-t-il les utilisateurs au redémarrage de `api` ?**
-Non. Le seed tourne à chaque démarrage, mais il vérifie d'abord si chaque utilisateur, catégorie ou livre existe (`existsBy`) et ne crée que ce qui manque. Changer un mot de passe du seed dans `.env` ne modifie donc pas un compte déjà créé.
+Non. Le seed tourne à chaque démarrage, mais il vérifie d'abord si chaque utilisateur, catégorie ou livre existe (`existsBy`) et ne crée que ce qui manque.
 
 **4. Pourquoi des migrations plutôt que `synchronize: true` en production ?**
 Les migrations gèrent la structure des tables avec des scripts versionnés dans Git, relus et appliqués une seule fois. La table `migrations` garde la trace de celles déjà jouées. `synchronize: true` modifie les tables automatiquement à chaque démarrage, et un simple renommage peut supprimer une colonne et ses données sans prévenir.
 
 **5. Pourquoi `.env` n'est-il pas dans Git ? Comment l'application le reçoit-elle ?**
-Il contient les secrets, et le dépôt est public : un secret commité reste pour toujours dans l'historique. Le fichier est créé à la main sur le serveur, à partir de `.env.example`. Docker Compose le lit, remplace les variables de `docker-compose.yml` et les transmet au conteneur, où l'application les lit avec `process.env`. `.dockerignore` l'exclut aussi de l'image.
+Il contient les secrets, et le dépôt est public : un secret commité reste pour toujours dans l'historique. Le fichier est créé à la main sur le serveur, à partir de `.env.example`. Docker Compose le lit, remplace les variables de `docker-compose.yml` et les transmet au conteneur, où l'application les lit avec `process.env`.
